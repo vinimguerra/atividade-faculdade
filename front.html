@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Radar + Simulação JWT com Modal</title>
+<style>
+/* ===== Estilos da Página ===== */
+body {
+    font-family: Arial, sans-serif;
+    background: #138626;
+    padding: 30px;
+    text-align: center;
+}
+.container {
+    background: rgb(28, 5, 161);
+    width: 350px;
+    margin: auto;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px #0e0d0d;
+    color: white;
+}
+input {
+    width: 80%;
+    padding: 8px;
+    margin-top: 5px;
+    font-size: 18px;
+}
+button {
+    padding: 10px 20px;
+    margin-top: 10px;
+    font-size: 16px;
+    cursor: pointer;
+    border: none;
+    border-radius: 5px;
+    transition: background 0.3s;
+}
+button:hover {
+    opacity: 0.9;
+}
+.normal { color: rgb(16, 235, 16); }
+.multado { color: red; }
+.token-box {
+    font-size: 11px;
+    background: #ffffff44;
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 6px;
+    word-break: break-word;
+}
+
+/* ===== Estilos do Modal (Pop-up Customizado) ===== */
+.modal-overlay {
+    /* Faz o modal cobrir toda a tela */
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.7); /* Fundo semi-transparente */
+    display: none; /* Inicia oculto */
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+.modal-content {
+    background: white;
+    padding: 30px;
+    border-radius: 10px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+    width: 300px;
+    text-align: center;
+    color: #333;
+}
+.modal-content h2 {
+    margin-top: 0;
+}
+.modal-content .close-btn {
+    background: #333;
+    color: white;
+    float: right;
+    padding: 5px 10px;
+    margin-bottom: 15px;
+    font-weight: bold;
+}
+.modal-content .close-btn:hover {
+    background: #555;
+}
+.modal-multado {
+    border: 3px solid red;
+}
+.modal-normal {
+    border: 3px solid green;
+}
+</style>
+</head>
+<body>
+
+<div id="customModal" class="modal-overlay">
+    <div id="modalContent" class="modal-content">
+        <button class="close-btn" onclick="fecharModal()">X</button>
+        <h2 id="modalTitle"></h2>
+        <p id="modalMessage"></p>
+        <button onclick="fecharModal()">Entendido</button>
+    </div>
+</div>
+
+<div id="login" class="container">
+<h1>Login</h1>
+<p>Usuário: admin ou user</p>
+<input id="user" type="text" placeholder="Usuário">
+<input id="pass" type="password" placeholder="Senha (1234)">
+<br>
+<button onclick="login()">Entrar</button>
+<p id="loginMsg"></p>
+</div>
+
+<div id="app" class="container" style="display:none;">
+<h1>Radar Simples</h1>
+<p><b>Usuário logado:</b> <span id="nomeUser"></span></p>
+<p><b>Papel:</b> <span id="roleUser"></span></p>
+<h3>Token JWT (simulado)</h3>
+<div id="tokenBox" class="token-box"></div>
+<hr>
+<p>Digite a velocidade do carro (km/h):</p>
+<input id="vel" type="number" placeholder="Ex: 75">
+<br>
+<button onclick="rotaProtegida()">Verificar</button>
+<p id="resultado"></p>
+<hr>
+<button onclick="rotaAdmin()" style="background:#555; color:white;">Ação exclusiva do ADMIN</button>
+<p id="msg"></p>
+<button onclick="logout()" style="margin-top:15px; background:red; color:white">Sair</button>
+</div>
+
+<script>
+/* =============================
+VARIÁVEIS GLOBAIS
+============================= */
+let fakeToken = null;
+let usuarioLogado = null;
+const usuarios = [
+    { username: "admin", senha: "1234", role: "admin" },
+    { username: "user", senha: "1234", role: "user" }
+];
+
+/* =============================
+FUNÇÕES DO MODAL CUSTOMIZADO
+============================= */
+function abrirModal(titulo, mensagem, isMultado) {
+    const modal = document.getElementById("customModal");
+    const content = document.getElementById("modalContent");
+    
+    document.getElementById("modalTitle").textContent = titulo;
+    document.getElementById("modalMessage").textContent = mensagem;
+
+    // Remove classes anteriores e aplica a correta para o estilo
+    content.classList.remove('modal-multado', 'modal-normal');
+    if (isMultado) {
+        content.classList.add('modal-multado');
+    } else {
+        content.classList.add('modal-normal');
+    }
+
+    modal.style.display = "flex"; // Mostra o modal (como pop-up)
+}
+
+function fecharModal() {
+    document.getElementById("customModal").style.display = "none"; // Oculta o modal
+}
+
+
+/* =============================
+FUNÇÃO DE LOGIN
+============================= */
+function login() {
+    const u = document.getElementById("user").value;
+    const p = document.getElementById("pass").value;
+    const msg = document.getElementById("loginMsg");
+    const encontrado = usuarios.find(x => x.username === u && x.senha === p);
+
+    if (!encontrado) {
+        msg.textContent = "Credenciais incorretas!";
+        msg.style.color = "yellow";
+        return;
+    }
+
+    // Cria token falso: payload simples codificado em base64
+    fakeToken = btoa(JSON.stringify({
+        username: encontrado.username,
+        role: encontrado.role,
+        exp: Date.now() + (5 * 60000)
+    }));
+
+    usuarioLogado = encontrado;
+    document.getElementById("login").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    document.getElementById("nomeUser").textContent = encontrado.username;
+    document.getElementById("roleUser").textContent = encontrado.role;
+    document.getElementById("tokenBox").textContent = fakeToken;
+}
+
+/* =============================
+FUNÇÃO PARA VALIDAR O TOKEN
+============================= */
+function validarToken() {
+    if (!fakeToken) return false;
+    try {
+        const payload = JSON.parse(atob(fakeToken));
+        if (Date.now() > payload.exp) return false;
+        return payload;
+    } catch {
+        return false;
+    }
+}
+
+/* =============================
+ROTA PROTEGIDA (CHAMA RADAR)
+============================= */
+function rotaProtegida() {
+    const payload = validarToken();
+    const msg = document.getElementById("resultado");
+    if (!payload) {
+        msg.textContent = "Token inválido ou expirado! Faça login novamente.";
+        msg.className = "multado";
+        return;
+    }
+    verificar();
+}
+
+/* =============================
+ROTA EXCLUSIVA PARA ADMIN
+============================= */
+function rotaAdmin() {
+    const payload = validarToken();
+    const msg = document.getElementById("msg");
+    
+    if (!payload) {
+        msg.textContent = "Token inválido!";
+        msg.style.color = "yellow";
+        return;
+    }
+    
+    if (payload.role !== "admin") {
+        msg.textContent = "Apenas ADMIN pode acessar isso!";
+        msg.style.color = "red";
+        return;
+    }
+
+    msg.textContent = "Acesso ADMIN liberado!";
+    msg.style.color = "lightgreen";
+}
+
+/* =============================
+FUNÇÃO DO RADAR (COM MODAL)
+============================= */
+function verificar() {
+    let velocidade = Number(document.getElementById("vel").value);
+    let resultado = document.getElementById("resultado");
+
+    if (velocidade <= 60) {
+        resultado.textContent = `Velocidade normal: ${velocidade} km/h.`;
+        resultado.className = "normal";
+        // CHAMA O MODAL CUSTOMIZADO
+        abrirModal(
+            "✅ Tudo Certo!", 
+            `A velocidade de ${velocidade} km/h está DENTRO do limite de 60 km/h.`,
+            false // Não é multa
+        );
+    } else {
+        resultado.textContent = `Velocidade excedida: ${velocidade} km/h. MULTA!`;
+        resultado.className = "multado";
+        // CHAMA O MODAL CUSTOMIZADO
+        abrirModal(
+            "🚨 ATENÇÃO: MULTA!", 
+            `A velocidade de ${velocidade} km/h EXCEDEU o limite de 60 km/h. Infrações de trânsito!`,
+            true // É multa
+        );
+    }
+}
+
+/* =============================
+LOGOUT
+============================= */
+function logout() {
+    fakeToken = null;
+    usuarioLogado = null;
+    document.getElementById("app").style.display = "none";
+    document.getElementById("login").style.display = "block";
+    document.getElementById("loginMsg").textContent = "";
+}
+</script>
+</body>
+</html>
